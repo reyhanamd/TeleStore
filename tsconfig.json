@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"],
+      "@telestore/shared": ["./packages/shared/src/index.ts"],
+      "@telestore/security": ["./packages/security/src/index.ts"],
+      "@telestore/storage-protocol": ["./packages/storage-protocol/src/index.ts"],
+      "@telestore/database-index": ["./packages/database-index/src/index.ts"],
+      "@telestore/telegram-adapter": ["./packages/telegram-adapter/src/index.ts"],
+      "@telestore/file-manager": ["./packages/file-manager/src/index.ts"],
+      "@telestore/core": ["./packages/core/src/index.ts"],
+      "@telestore/client": ["./packages/client-sdk/src/index.ts"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}

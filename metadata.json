@@ -1,0 +1,6 @@
+{
+  "name": "TeleStore",
+  "description": "Telegram-backed reusable database and file-storage infrastructure platform with SQLite indexing, versioned MTProto storage protocol, REST API, TypeScript SDK, and administration dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

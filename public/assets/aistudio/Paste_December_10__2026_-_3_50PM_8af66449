@@ -1,0 +1,1342 @@
+TELESTORE — MASTER DEVELOPMENT PROMPT
+
+PART 2: SECTIONS 15–26
+
+---
+
+15. SYNCHRONIZATION ENGINE
+
+Build a reliable synchronization engine that keeps the local SQLite index consistent with the actual data stored in the private Telegram channel.
+
+Telegram is the remote storage layer. SQLite is a local index that can be reconstructed.
+
+The synchronization engine must never assume that the local index is always correct.
+
+15.1 Core responsibilities
+
+Implement:
+
+- Detecting new Telegram messages.
+- Fetching channel history in bounded pages.
+- Parsing TeleStore protocol messages.
+- Validating message structures.
+- Updating the local SQLite index.
+- Detecting duplicate operations.
+- Detecting malformed messages.
+- Reconciling incomplete operations.
+- Tracking synchronization checkpoints.
+- Recovering after application restarts.
+- Performing periodic consistency checks.
+
+15.2 Incremental synchronization
+
+Implement incremental synchronization.
+
+The engine should:
+
+1. Read the last successfully processed Telegram message reference.
+2. Request messages after the saved checkpoint using a reliable pagination strategy.
+3. Process messages in a deterministic order.
+4. Validate the protocol identifier and schema version.
+5. Identify the project, collection, record, or file.
+6. Apply the event to the local index.
+7. Record successful processing.
+8. Advance the checkpoint only after the corresponding database transaction succeeds.
+
+Avoid skipping messages when a synchronization request fails.
+
+Use transactions to prevent partially applied index updates.
+
+15.3 Duplicate detection
+
+Telegram messages may be encountered more than once during retries or synchronization.
+
+Use:
+
+- Telegram message references.
+- Operation IDs.
+- Idempotency keys.
+- Unique database constraints.
+- Processed-event tracking.
+
+Processing the same valid event multiple times must not create duplicate logical records.
+
+15.4 Synchronization modes
+
+Implement three modes:
+
+Incremental Sync
+
+- Fetch only new messages.
+- Update the local index.
+
+Full Reconciliation
+
+- Compare indexed objects with remote storage references.
+- Detect missing or inconsistent records.
+- Report inconsistencies.
+- Repair recoverable inconsistencies.
+
+Complete Index Rebuild
+
+- Reconstruct the index from Telegram channel history.
+- Use a temporary database.
+- Validate the result before activation.
+
+15.5 Synchronization dashboard
+
+Display:
+
+- Current synchronization status.
+- Last successful synchronization.
+- Last processed message reference.
+- Number of processed messages.
+- Number of failed messages.
+- Number of malformed messages.
+- Pending reconciliation operations.
+- Last synchronization error.
+
+Provide a manual synchronization action.
+
+Do not claim synchronization is complete until all requested work has been successfully processed.
+
+---
+
+16. BACKUP AND RESTORE SYSTEM
+
+Build an independent backup and restoration system.
+
+Telegram must not be treated as the only backup location for important information.
+
+The system should support exporting data into standard formats so I can recover my projects even if TeleStore becomes unavailable.
+
+16.1 Backup functionality
+
+Implement:
+
+- Full project export.
+- Collection export.
+- Individual record export.
+- Record version export.
+- File manifest export.
+- File content export.
+- Storage metadata export.
+- Configuration export without secrets.
+- Encrypted archive creation where appropriate.
+
+Supported export formats should include:
+
+- JSON.
+- JSONL for large record collections.
+- Original file formats for uploaded files.
+- ZIP archives for grouped exports.
+
+16.2 Backup structure
+
+A full backup should use a clear structure similar to:
+
+teleStore-backup/
+├── manifest.json
+├── projects/
+│   └── project-id/
+│       ├── project.json
+│       ├── collections/
+│       │   └── articles.jsonl
+│       └── files/
+│           └── file-manifest.json
+├── records/
+├── file-data/
+└── checksums/
+
+The backup manifest must contain:
+
+- Backup ID.
+- Creation timestamp.
+- TeleStore protocol version.
+- Export format version.
+- Project identifiers.
+- Record counts.
+- File counts.
+- Total exported size.
+- Checksum information.
+
+16.3 Backup verification
+
+After creating a backup:
+
+1. Verify that the archive exists.
+2. Verify that its contents are readable.
+3. Validate JSON structures.
+4. Verify checksums.
+5. Verify file sizes.
+6. Verify that all expected records are included.
+7. Generate a backup verification report.
+
+Never display a successful backup status if verification fails.
+
+16.4 Restore functionality
+
+Implement restoration from a previously generated backup.
+
+The restore process must:
+
+1. Read the backup manifest.
+2. Validate the archive.
+3. Verify checksums.
+4. Identify the projects and collections.
+5. Check for conflicting IDs.
+6. Ask for an explicit restoration strategy.
+7. Restore records and versions.
+8. Restore file contents and metadata.
+9. Rebuild the local index.
+10. Generate a restoration report.
+
+Support safe restoration modes:
+
+- Restore into a new project.
+- Restore missing records.
+- Restore a complete project after confirmation.
+
+Do not silently overwrite existing data.
+
+16.5 Encryption-key backup
+
+Document how encryption keys are backed up separately.
+
+Never store encryption keys beside encrypted records in Telegram.
+
+Explain that losing an encryption key may make the associated data permanently unreadable.
+
+---
+
+17. DASHBOARD DESIGN AND USER EXPERIENCE
+
+Build a complete administration dashboard for TeleStore.
+
+The dashboard must manage the actual backend system. It must not be a static design or a collection of fake interactions.
+
+17.1 Visual direction
+
+Use a professional developer-tool interface.
+
+Design requirements:
+
+- Minimal monochrome appearance.
+- White or near-white background.
+- Black primary text.
+- Neutral gray borders.
+- Simple typography.
+- Consistent spacing.
+- Minimal shadows.
+- No colorful gradients.
+- No neon colors.
+- No unnecessary animations.
+- Avoid excessive cards.
+- Prefer tables, lists, and clean content sections.
+- Responsive desktop and mobile layouts.
+
+The application should feel like a serious infrastructure management platform.
+
+17.2 Navigation
+
+Create the following navigation:
+
+1. Overview
+2. Projects
+3. Collections
+4. Records
+5. Files
+6. Operations
+7. Telegram Connection
+8. Synchronization
+9. Backups
+10. API Documentation
+11. Settings
+
+17.3 Overview page
+
+Display real backend information:
+
+- Telegram connection status.
+- Storage channel status.
+- Total projects.
+- Total collections.
+- Total active records.
+- Total files.
+- Pending operations.
+- Failed operations.
+- Last synchronization.
+- Index health.
+- Last verified backup.
+- Recent system activity.
+
+All values must come from actual backend queries.
+
+Do not use hardcoded statistics or fabricated activity.
+
+17.4 Projects page
+
+Allow administrators to:
+
+- Create projects.
+- View project details.
+- Edit project metadata.
+- Disable projects.
+- Delete projects logically.
+- Generate API keys.
+- Rotate API keys.
+- Revoke API keys.
+- View project usage.
+- View collections belonging to a project.
+
+Show API keys only when they are initially generated. Do not store or display their plaintext values afterward.
+
+17.5 Collections page
+
+Allow:
+
+- Creating collections.
+- Listing collections.
+- Opening collections.
+- Viewing record counts.
+- Viewing collection metadata.
+- Renaming collections through safe metadata operations.
+- Logically deleting collections.
+- Searching supported fields.
+
+17.6 Records page
+
+Build a usable record-management interface.
+
+Allow:
+
+- Creating records.
+- Viewing records.
+- Editing records.
+- Deleting records logically.
+- Viewing raw JSON.
+- Viewing formatted JSON.
+- Validating JSON.
+- Viewing version history.
+- Restoring an earlier version through a new version.
+- Copying record IDs.
+
+Show the record's project, collection, version, and timestamps.
+
+17.7 Files page
+
+Allow:
+
+- Uploading files.
+- Downloading files.
+- Viewing metadata.
+- Viewing filenames.
+- Viewing file sizes.
+- Viewing upload status.
+- Checking file integrity.
+- Deleting files logically.
+
+Show real upload and download progress.
+
+Handle interrupted transfers with clear recovery instructions.
+
+17.8 Operations page
+
+Display:
+
+- Operation ID.
+- Project.
+- Operation type.
+- Status.
+- Creation time.
+- Last update.
+- Retry count.
+- Error details.
+- Idempotency information.
+
+Allow safe retries only when the operation is retryable.
+
+Require confirmation before administrative actions that could affect stored data.
+
+17.9 Telegram connection page
+
+Display:
+
+- Connection status.
+- Connected account information where appropriate.
+- Storage channel information.
+- Read permission status.
+- Write permission status.
+- Last successful operation.
+- Last connection error.
+- Reauthentication instructions.
+
+Never display:
+
+- Telegram API Hash.
+- Full Telegram session string.
+- Login codes.
+- Passwords.
+- Encryption keys.
+
+17.10 Settings page
+
+Allow safe configuration of:
+
+- Upload limits.
+- Request limits.
+- Rate limits.
+- Synchronization intervals.
+- Backup preferences.
+- Logging level.
+- Allowed file types.
+- Operational settings.
+
+Validate configuration changes before saving them.
+
+Do not expose server secrets through frontend configuration or API responses.
+
+---
+
+18. REUSABLE CLIENT SDK
+
+Create a reusable TypeScript SDK so other websites can connect to TeleStore without understanding its internal architecture.
+
+The SDK must communicate with the TeleStore REST API.
+
+It must never connect directly to Telegram.
+
+18.1 Example integration
+
+The intended developer experience should be similar to:
+
+import { createTeleStore } from "@telestore/client";
+
+const db = createTeleStore({
+  baseUrl: process.env.TELESTORE_URL!,
+  apiKey: process.env.TELESTORE_API_KEY!
+});
+
+const result = await db
+  .collection("articles")
+  .insert({
+    title: "Example article",
+    description: "This record is stored through TeleStore."
+  });
+
+console.log(result.id);
+
+const article = await db
+  .collection("articles")
+  .get(result.id);
+
+console.log(article);
+
+const articles = await db
+  .collection("articles")
+  .list({
+    limit: 20
+  });
+
+18.2 SDK functionality
+
+Implement:
+
+- Client initialization.
+- Project authentication.
+- Collection management.
+- Record creation.
+- Record retrieval.
+- Record updates.
+- Logical deletion.
+- Record listing.
+- Pagination.
+- Version history.
+- File uploads.
+- File downloads.
+- Metadata retrieval.
+- Request timeouts.
+- Idempotency keys.
+- Typed error handling.
+
+18.3 SDK security
+
+The SDK must not contain:
+
+- Telegram API credentials.
+- Telegram session strings.
+- Encryption master keys.
+- Administrative credentials.
+
+For browser-based websites, provide clear guidance about API-key exposure.
+
+Never recommend embedding privileged project API keys directly into publicly accessible JavaScript.
+
+Use a backend proxy for private access.
+
+If public read access is required, implement an explicitly restricted, read-only access mechanism with configurable permissions.
+
+18.4 SDK documentation
+
+Provide:
+
+- Installation instructions.
+- Initialization examples.
+- Authentication instructions.
+- CRUD examples.
+- File operation examples.
+- Error-handling examples.
+- Pagination examples.
+- Browser integration guidance.
+- Node.js integration guidance.
+
+---
+
+19. API DOCUMENTATION AND DEVELOPER EXPERIENCE
+
+Create complete API documentation using OpenAPI.
+
+The documentation must accurately describe the implemented API.
+
+Do not document endpoints that do not exist or are not functional.
+
+19.1 Documentation requirements
+
+Document:
+
+- API base URL.
+- API version.
+- Authentication.
+- Project permissions.
+- Every implemented endpoint.
+- Request parameters.
+- Request body schemas.
+- Response schemas.
+- Error codes.
+- Pagination.
+- Sorting.
+- File uploads.
+- File downloads.
+- Idempotency.
+- Rate limits.
+- Retry behavior.
+- Version history.
+- Logical deletion.
+
+19.2 Interactive documentation
+
+Provide an interactive API reference.
+
+Use a suitable OpenAPI documentation interface.
+
+Ensure that the interface does not expose privileged credentials.
+
+19.3 Code examples
+
+Provide copyable examples using:
+
+- curl.
+- JavaScript.
+- TypeScript.
+- Node.js.
+
+Example:
+
+curl -X POST http://localhost:3000/v1/records \
+  -H "Authorization: Bearer YOUR_PROJECT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "collection": "articles",
+    "data": {
+      "title": "Example",
+      "description": "Stored using TeleStore"
+    }
+  }'
+
+Use actual implemented request schemas in the final documentation.
+
+19.4 Developer onboarding
+
+Create a Getting Started guide explaining:
+
+1. What TeleStore is.
+2. How to start the backend.
+3. How to connect Telegram.
+4. How to configure the storage channel.
+5. How to create a project.
+6. How to generate an API key.
+7. How to create a collection.
+8. How to upload a record.
+9. How to retrieve a record.
+10. How to connect another website.
+
+A beginner should be able to follow the instructions without guessing.
+
+---
+
+20. TESTING AND QUALITY ASSURANCE
+
+Testing is mandatory.
+
+Do not mark any feature complete merely because the code was generated.
+
+Every important feature must be tested against its actual behavior.
+
+20.1 Unit testing
+
+Use Vitest.
+
+Test:
+
+- Configuration validation.
+- Record envelope validation.
+- Metadata validation.
+- File manifest validation.
+- Schema versioning.
+- ID generation.
+- Checksum calculation.
+- Record versioning.
+- Tombstone behavior.
+- Idempotency.
+- Pagination.
+- Authorization.
+- Project isolation.
+- Error handling.
+
+20.2 Backend API testing
+
+Test:
+
+- Project creation.
+- Project listing.
+- Collection creation.
+- Record insertion.
+- Record retrieval.
+- Record updates.
+- Record deletion.
+- Version retrieval.
+- File uploads.
+- File downloads.
+- Invalid requests.
+- Invalid API keys.
+- Rate limiting.
+- Unauthorized administrative requests.
+
+20.3 Telegram integration testing
+
+Use a dedicated test channel.
+
+Test:
+
+1. Telegram authentication.
+2. Session persistence.
+3. Channel access.
+4. Message sending.
+5. Message retrieval.
+6. Channel-history pagination.
+7. File upload.
+8. File download.
+9. Synchronization.
+10. Reconnection after disconnect.
+
+Do not run destructive tests against production data.
+
+20.4 Recovery testing
+
+Test these important failure situations:
+
+Scenario A: SQLite index deleted
+
+- Stop the application.
+- Delete or move the local index.
+- Start the application.
+- Run the rebuild command.
+- Verify that original records can be retrieved.
+
+Scenario B: Application crashes during upload
+
+- Start an upload.
+- Interrupt the application.
+- Restart it.
+- Verify that the operation is identified.
+- Resume or reconcile the upload.
+- Verify the final file checksum.
+
+Scenario C: Telegram accepts a message but local indexing fails
+
+- Simulate a local database failure after Telegram confirms a message.
+- Restart the application.
+- Reconcile the operation.
+- Confirm that no duplicate logical record is created.
+
+Scenario D: Telegram disconnects
+
+- Simulate a connection interruption.
+- Verify that operations fail safely.
+- Restore connectivity.
+- Verify recovery.
+
+Scenario E: Corrupted stored data
+
+- Use a test record with an invalid checksum.
+- Verify that the engine detects corruption.
+- Confirm that it reports the issue without silently accepting the record.
+
+20.5 Security testing
+
+Test:
+
+- Invalid API keys.
+- Revoked API keys.
+- Expired or disabled project credentials.
+- Cross-project access.
+- Unauthorized admin access.
+- Oversized requests.
+- Malformed JSON.
+- Invalid file types where restrictions apply.
+- Secret leakage in logs.
+- Secret leakage in frontend bundles.
+- Improper permission checks.
+
+20.6 Frontend testing
+
+Use Playwright.
+
+Test:
+
+- Dashboard navigation.
+- Project creation.
+- Collection creation.
+- Record creation.
+- Record editing.
+- File upload.
+- File download.
+- API key creation.
+- Error states.
+- Loading states.
+- Mobile responsiveness.
+
+20.7 Quality gates
+
+Before marking a phase complete:
+
+- Run the relevant tests.
+- Fix critical failures.
+- Run TypeScript checks.
+- Run linting.
+- Check the application build.
+- Review security-sensitive changes.
+- Update documentation.
+
+Report the actual results.
+
+Never fabricate test results.
+
+---
+
+21. PROJECT STRUCTURE AND CODE ORGANIZATION
+
+Create a modular monorepo.
+
+Use the following suggested structure:
+
+teleStore/
+│
+├── apps/
+│   ├── api/
+│   │   └── src/
+│   │       ├── routes/
+│   │       ├── middleware/
+│   │       ├── plugins/
+│   │       ├── services/
+│   │       └── server.ts
+│   │
+│   └── dashboard/
+│       └── src/
+│           ├── components/
+│           ├── pages/
+│           ├── layouts/
+│           ├── hooks/
+│           └── services/
+│
+├── packages/
+│   ├── core/
+│   ├── telegram-adapter/
+│   ├── database-index/
+│   ├── storage-protocol/
+│   ├── file-manager/
+│   ├── security/
+│   ├── client-sdk/
+│   └── shared/
+│
+├── scripts/
+│   ├── telegram-login.ts
+│   ├── rebuild-index.ts
+│   ├── verify-storage.ts
+│   └── backup.ts
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── recovery/
+│   └── security/
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── API.md
+│   ├── SECURITY.md
+│   ├── DEPLOYMENT.md
+│   ├── BACKUP-RESTORE.md
+│   └── TROUBLESHOOTING.md
+│
+├── data/
+├── .env.example
+├── .gitignore
+├── package.json
+├── README.md
+└── tsconfig.json
+
+Adjust the structure when necessary, but keep responsibilities separate.
+
+Rules:
+
+- Do not place the entire backend in one file.
+- Do not mix Telegram integration with API route handlers.
+- Do not mix database indexing with business logic.
+- Keep shared types in appropriate packages.
+- Avoid circular dependencies.
+- Use clear module boundaries.
+- Keep the code understandable for a beginner developer.
+- Add comments where complex infrastructure behavior needs explanation.
+
+---
+
+22. ENVIRONMENT CONFIGURATION AND LOCAL SETUP
+
+Create a complete ".env.example".
+
+Include placeholders for:
+
+TELEGRAM_API_ID=
+TELEGRAM_API_HASH=
+TELEGRAM_SESSION_ENCRYPTION_KEY=
+TELEGRAM_CHANNEL_ID=
+
+DATABASE_PATH=./data/teleStore.sqlite
+
+API_HOST=127.0.0.1
+API_PORT=3000
+
+MAX_RECORD_BYTES=
+MAX_UPLOAD_BYTES=
+MAX_CONCURRENT_UPLOADS=
+
+LOG_LEVEL=info
+
+Add other required variables only when they are genuinely needed.
+
+22.1 Configuration validation
+
+Create a configuration module that:
+
+- Reads environment variables.
+- Validates required values.
+- Checks formats.
+- Applies safe defaults.
+- Rejects invalid configuration.
+- Prevents application startup when mandatory configuration is missing.
+
+Display clear error messages without printing secret values.
+
+22.2 Git protection
+
+Create a ".gitignore" that excludes:
+
+- ".env"
+- Telegram session files.
+- SQLite database files.
+- Backup archives containing private data.
+- Encryption keys.
+- Logs.
+- Temporary upload files.
+- Build output.
+- Dependencies.
+
+Ensure secrets cannot accidentally enter the Git repository.
+
+22.3 Local setup documentation
+
+Create a complete installation guide.
+
+It must explain:
+
+1. Installing Node.js.
+2. Installing the package manager.
+3. Downloading or cloning the project.
+4. Installing dependencies.
+5. Creating the environment file.
+6. Getting Telegram API credentials through the official Telegram developer portal.
+7. Creating the private storage channel.
+8. Authenticating the Telegram account.
+9. Starting the backend.
+10. Starting the dashboard.
+11. Running tests.
+12. Verifying that a real record is stored in Telegram.
+
+Provide exact commands for the operating system being used.
+
+Do not assume that the developer already understands terminal commands.
+
+---
+
+23. IMPLEMENTATION ROADMAP
+
+Implement TeleStore in controlled phases.
+
+Do not attempt to build every feature in one uncontrolled generation.
+
+After completing a phase, test it before continuing.
+
+Phase 1 — Project Foundation
+
+Implement:
+
+- Repository setup.
+- TypeScript configuration.
+- Package management.
+- Modular project structure.
+- Environment validation.
+- Logging.
+- Initial documentation.
+- Basic health endpoint.
+
+Deliverable: clean application foundation.
+
+Phase 2 — Telegram Integration
+
+Implement:
+
+- GramJS connection.
+- Authentication CLI.
+- Session persistence.
+- Private channel connection.
+- Channel permission verification.
+- Test message upload.
+- Test message retrieval.
+- Small file upload and download.
+
+Deliverable: working Telegram storage adapter.
+
+Phase 3 — Storage Protocol
+
+Implement:
+
+- Versioned message envelopes.
+- Record messages.
+- Metadata events.
+- File manifests.
+- Checksums.
+- Schema validation.
+- Protocol tests.
+
+Deliverable: reliable storage protocol.
+
+Phase 4 — SQLite Index
+
+Implement:
+
+- Database schema.
+- Migrations.
+- Repositories.
+- Telegram message references.
+- Synchronization checkpoints.
+- Temporary rebuild database.
+- Index integrity checks.
+
+Deliverable: rebuildable SQLite index.
+
+Phase 5 — Database Engine
+
+Implement:
+
+- Projects.
+- Collections.
+- Records.
+- CRUD operations.
+- Version history.
+- Tombstones.
+- Idempotency.
+- Reconciliation.
+
+Deliverable: functioning database abstraction.
+
+Phase 6 — File Storage Engine
+
+Implement:
+
+- File uploads.
+- File downloads.
+- Chunking.
+- Manifests.
+- Checksums.
+- Upload resumption.
+- Download reconstruction.
+
+Deliverable: functioning file storage.
+
+Phase 7 — REST API
+
+Implement:
+
+- Project endpoints.
+- Collection endpoints.
+- Record endpoints.
+- File endpoints.
+- Authentication.
+- Authorization.
+- Project isolation.
+- Validation.
+- Rate limiting.
+- Error handling.
+
+Deliverable: usable REST API.
+
+Phase 8 — Dashboard
+
+Implement:
+
+- Overview.
+- Projects.
+- Collections.
+- Records.
+- Files.
+- Operations.
+- Telegram status.
+- Synchronization.
+- Backups.
+- Settings.
+
+Connect every page to actual backend functionality.
+
+Deliverable: functional administration dashboard.
+
+Phase 9 — SDK and Documentation
+
+Implement:
+
+- TypeScript SDK.
+- OpenAPI specification.
+- Interactive API documentation.
+- Integration examples.
+- Setup guide.
+- Deployment guide.
+
+Deliverable: reusable developer platform.
+
+Phase 10 — Security and Reliability
+
+Implement and verify:
+
+- Security tests.
+- Recovery tests.
+- Backup verification.
+- Restore tests.
+- Index rebuild tests.
+- Failure handling.
+- Performance checks.
+- Dependency audits.
+
+Deliverable: tested release candidate.
+
+---
+
+24. DEFINITION OF DONE AND ACCEPTANCE TESTS
+
+Do not consider TeleStore complete until the following requirements have been demonstrated.
+
+Telegram storage
+
+1. I can connect my Telegram account.
+2. I can select my private storage channel.
+3. The application verifies read and write permissions.
+4. A JSON record is genuinely stored in Telegram.
+5. The record can be retrieved using its ID.
+6. A file can be uploaded to Telegram.
+7. The original file can be downloaded.
+8. The downloaded file matches the original checksum.
+
+Database functionality
+
+9. I can create projects.
+10. I can create collections.
+11. I can insert records.
+12. I can retrieve records.
+13. I can update records.
+14. Previous versions remain available.
+15. I can logically delete records.
+16. I can retrieve record history.
+17. I can list records with pagination.
+
+API and SDK
+
+18. I can create separate project API keys.
+19. I can connect multiple websites.
+20. Each project has isolated data access.
+21. One project cannot read another project's private data.
+22. I can retrieve records using the REST API.
+23. I can use the TypeScript SDK.
+24. Privileged credentials never appear in frontend code.
+
+Recovery
+
+25. I can delete the local SQLite index.
+26. I can rebuild the index from Telegram history.
+27. The original records become retrievable again.
+28. File manifests can be reconstructed.
+29. Incomplete operations can be reconciled.
+30. Interrupted uploads can be resumed where possible.
+
+Administration
+
+31. The dashboard displays actual system information.
+32. Synchronization status is accurate.
+33. Failed operations are visible.
+34. Backups can be created and verified.
+35. A backup can be restored.
+36. API documentation matches the implementation.
+37. Security and recovery documentation is complete.
+
+These are acceptance tests, not decorative dashboard checkboxes.
+
+If any requirement is incomplete, report it honestly.
+
+---
+
+25. DEVELOPMENT RULES AND ENGINEERING STANDARDS
+
+Follow these rules throughout the project.
+
+25.1 Implementation rules
+
+- Build actual backend functionality.
+- Do not generate fake API responses.
+- Do not simulate Telegram uploads.
+- Do not create buttons that do nothing.
+- Do not hardcode project counts or record statistics.
+- Do not expose Telegram credentials.
+- Do not put privileged API keys in frontend code.
+- Do not silently ignore errors.
+- Do not destroy historical versions during normal updates.
+- Do not assume Telegram offers unlimited storage.
+- Do not treat Telegram as a native SQL database.
+- Do not claim Telegram provides backend execution.
+- Do not rely on an undocumented manual process.
+- Do not introduce unnecessary paid dependencies.
+- Do not add unnecessary infrastructure.
+- Keep the UI lightweight.
+- Keep the architecture modular.
+- Write tests alongside implementation.
+- Update documentation when behavior changes.
+
+25.2 Resource constraints
+
+The initial development environment may be a low-spec personal laptop.
+
+Therefore:
+
+- Prefer lightweight dependencies.
+- Avoid unnecessary Docker containers.
+- Avoid heavyweight background services.
+- Keep memory consumption reasonable.
+- Limit concurrent Telegram operations.
+- Use bounded pagination.
+- Avoid loading entire Telegram history into memory.
+- Process large files in streams or bounded chunks.
+- Avoid unnecessary frontend libraries.
+- Make local development possible without paid hosting.
+
+The project should be developed locally first.
+
+Do not assume a paid server or permanent hosting environment is available.
+
+25.3 Honest limitations
+
+Document the actual limitations of Telegram-backed storage.
+
+In particular:
+
+- Telegram is not designed to be a general-purpose database.
+- It does not provide SQL queries or database transactions.
+- API rate limits and file restrictions must be respected.
+- Remote retrieval may be slower than a conventional database.
+- Telegram account access is a dependency.
+- Session authorization may expire or require recovery.
+- Channel messages can be deleted or become inaccessible.
+- Telegram policies and API behavior may change.
+- The application requires a running backend process.
+- Free experimentation does not mean unlimited permanent capacity.
+
+Never advertise the platform as unlimited, guaranteed permanent storage, or production-grade infrastructure without evidence.
+
+25.4 Phase completion reports
+
+After every implementation phase, provide:
+
+1. What was implemented.
+2. Files created.
+3. Files modified.
+4. Commands required to run it.
+5. Tests performed.
+6. Actual test results.
+7. Known bugs.
+8. Known limitations.
+9. Remaining work.
+10. The next implementation phase.
+
+Do not move forward while critical errors remain unresolved.
+
+---
+
+26. FINAL EXPECTED PRODUCT
+
+The final product must be a working platform called TeleStore.
+
+It should provide a reusable database-like API backed by Telegram storage.
+
+I want to use one central infrastructure platform for multiple future projects rather than independently creating a new storage system for every website.
+
+26.1 Expected workflow
+
+The main workflow should be:
+
+CREATE TELESTORE ACCOUNT CONNECTION
+              |
+              v
+CONNECT PRIVATE TELEGRAM CHANNEL
+              |
+              v
+CREATE A PROJECT
+              |
+              v
+CREATE A COLLECTION
+              |
+              v
+UPLOAD JSON DATA OR FILES
+              |
+              v
+VALIDATE AND PROCESS DATA
+              |
+              v
+STORE DATA IN TELEGRAM
+              |
+              v
+SAVE MESSAGE REFERENCES IN SQLITE
+              |
+              v
+RETURN A STABLE RECORD ID
+              |
+              v
+CONNECT ANOTHER WEBSITE THROUGH API
+              |
+              v
+REQUEST DATA USING RECORD ID
+              |
+              v
+TELESTORE RETRIEVES THE ORIGINAL DATA
+              |
+              v
+RETURN DATA TO THE REQUESTING WEBSITE
+
+26.2 Example future projects
+
+The same TeleStore installation should support different independent projects.
+
+For example:
+
+Project A — Tafseel Al-Quran
+
+- Surahs.
+- Ayahs.
+- Tafseer.
+- Hadith.
+- Duas.
+- Islamic articles.
+
+Project B — Personal Portfolio
+
+- Projects.
+- Certificates.
+- Experience.
+- Website configuration.
+
+Project C — Learning Platform
+
+- Courses.
+- Lessons.
+- Questions.
+- Learning resources.
+
+Project D — Documentation Platform
+
+- Documentation pages.
+- Guides.
+- Tutorials.
+- Metadata.
+
+Each project must have its own API credentials and access permissions.
+
+The storage infrastructure should be shared without mixing private project data.
+
+26.3 Final deliverables
+
+At the end of development, provide:
+
+- Complete source code.
+- Working backend.
+- Working Telegram integration.
+- Working database engine.
+- Working SQLite index.
+- Working index rebuild system.
+- Working file storage engine.
+- REST API.
+- TypeScript SDK.
+- Administration dashboard.
+- OpenAPI documentation.
+- Installation guide.
+- Security documentation.
+- Backup and restore documentation.
+- Testing report.
+- Deployment guide.
+- ".env.example".
+- Git-ready repository.
+
+26.4 Start development now
+
+Begin by examining the available development environment.
+
+Before writing code:
+
+1. Explain the architecture in simple language.
+2. Identify the required credentials and dependencies.
+3. Identify what can be implemented without Telegram credentials.
+4. Identify what requires a real Telegram account.
+5. Explain the local development setup.
+6. Present the implementation plan.
+
+Then create the project foundation and implement Phase 1 only.
+
+Do not skip phases.
+
+Do not generate a frontend-only demonstration.
+
+Do not pretend that an integration works without testing it against Telegram.
+
+Continue phase by phase, verifying each milestone before moving forward.
+
+MOST IMPORTANT ACCEPTANCE REQUIREMENT:
+
+Store a real JSON record in my private Telegram channel. Delete the local SQLite index. Rebuild the index from Telegram history. Then retrieve the original record successfully using its ID.
+
+This test proves that Telegram is genuinely being used as the remote storage layer rather than the application merely pretending to store data.
+
+Build TeleStore as real, reusable software infrastructure—not just a dashboard or a visual prototype.
